@@ -16,11 +16,30 @@ class PQGetCommand extends Command
      */
     #[AsCommand('get')]
     public function get(
-        #[Argument('The file that returns the php array.')] string $file,
-        #[Argument('The dotted path key to the item. examples: version, user.name')] string $path
+        #[Argument('The file that returns the php array. <file1.php>')] string $file,
+        #[Argument('The dotted path key to the item. examples: version, user.name, or extra files to deep merge plus the path. [file2.php, ...] <path>')] array $pathAndExtraFiles,
+        #[Option('Append indexed array items instead of replacing them.')] bool $append = false
     ): int
     {
-        $data = new Dot($this->readArray($file));
+        $path = array_pop($pathAndExtraFiles);
+
+        if (!$path) {
+            return 2;
+        }
+
+        $files = [$file, ...$pathAndExtraFiles];
+
+        $data = [];
+        foreach ($files as $file) {
+            $newData = $this->readArray($file);
+            if (!$append) {
+                $data = $this->deepMergeArrays($data, $newData);
+            } else {
+                $data = array_merge_recursive($data, $newData);
+            }
+        }
+
+        $data = new Dot($data);
 
         if (!$data->has($path)) {
             return 1;
@@ -57,7 +76,7 @@ class PQGetCommand extends Command
             throw new \Exception("$file: file is not valid php. log:\n". implode("\n", $output));
         }
 
-        $data = require "$file"; # not technically required but a wink to posix shell scripting :)
+        $data = require "$file"; # "" not technically required but a wink to posix shell scripting :)
 
         if (!is_array($data)) {
             throw new \Exception("$file: file does not return a valid array.");
@@ -65,4 +84,18 @@ class PQGetCommand extends Command
 
         return $data;
     }
+
+    private function deepMergeArrays(array $base, array $replacement): array
+    {
+        foreach ($replacement as $key => $value) {
+            if (isset($base[$key]) && is_array($base[$key]) && is_array($value) && !array_is_list($base[$key]) && !array_is_list($value)) {
+                $base[$key] = $this->deepMergeArrays($base[$key], $value);
+            } else {
+                $base[$key] = $value;
+            }
+        }
+
+        return $base;
+    }
+
 }

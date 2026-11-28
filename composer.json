@@ -18,7 +18,8 @@
 
     "require": {
         "symfony/console": "^8.1",
-        "adbario/php-dot-notation": "^3.5"
+        "adbario/php-dot-notation": "^3.5",
+        "rikudou/array-merge-recursive": "^1.0"
     },
     "require-dev": {
         "phpunit/phpunit": "^13.3"
